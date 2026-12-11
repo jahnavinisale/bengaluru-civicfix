@@ -1,6 +1,8 @@
 const dns = require('dns');
 const mongoose = require('mongoose');
 
+let cachedConnectionPromise = null;
+
 /**
  * On some Windows setups, Node's c-ares resolver defaults to loopback (127.0.0.1),
  * which causes `querySrv ECONNREFUSED` for mongodb+srv:// Atlas URIs.
@@ -20,29 +22,45 @@ function ensureSrvDnsResolution(mongoUri) {
 
 /**
  * Connect to MongoDB using MONGO_URI from environment variables.
+ * Reuses active connection or in-flight promise (safe for both Node & Vercel Serverless).
  * Never logs credentials or connection strings.
  */
 async function connectDB() {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+
+  if (cachedConnectionPromise) {
+    return cachedConnectionPromise;
+  }
+
   const mongoUri = process.env.MONGO_URI;
 
   if (!mongoUri || mongoUri.includes('PASTE_YOUR')) {
     throw new Error(
-      'MONGO_URI is missing or still contains placeholder text in backend/.env'
+      'MONGO_URI is missing or still contains placeholder text in environment variables'
     );
   }
 
   ensureSrvDnsResolution(mongoUri);
   mongoose.set('strictQuery', true);
 
-  const conn = await mongoose.connect(mongoUri, {
-    serverSelectionTimeoutMS: 10000,
-  });
+  cachedConnectionPromise = mongoose
+    .connect(mongoUri, {
+      serverSelectionTimeoutMS: 10000,
+    })
+    .then((conn) => {
+      console.log(
+        `MongoDB connected successfully: host="${conn.connection.host}", db="${conn.connection.name}"`
+      );
+      return conn;
+    })
+    .catch((err) => {
+      cachedConnectionPromise = null;
+      throw err;
+    });
 
-  console.log(
-    `MongoDB connected successfully: host="${conn.connection.host}", db="${conn.connection.name}"`
-  );
-
-  return conn;
+  return cachedConnectionPromise;
 }
 
 module.exports = connectDB;

@@ -201,4 +201,22 @@ describe('Phase 7: QA Edge Cases, Validation & Security Boundaries', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.success, true);
   });
+
+  it('allows CORS for localhost, Vercel frontend URLs, and OPTIONS preflight', async () => {
+    const localRes = await request(app)
+      .get('/api/health')
+      .set('Origin', 'http://localhost:5173');
+    assert.equal(localRes.status, 200);
+    assert.equal(localRes.headers['access-control-allow-origin'], 'http://localhost:5173');
+
+    const vercelRes = await request(app)
+      .options('/api/auth/login')
+      .set('Origin', 'https://bengaluru-civicfix-frontend.vercel.app')
+      .set('Access-Control-Request-Method', 'POST');
+    assert.equal(vercelRes.status, 204);
+    assert.equal(
+      vercelRes.headers['access-control-allow-origin'],
+      'https://bengaluru-civicfix-frontend.vercel.app'
+    );
+  });
 });

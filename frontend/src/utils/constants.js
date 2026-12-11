@@ -1,8 +1,27 @@
-export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+const DEPLOYED_BACKEND_URL = 'https://bengaluru-civicfix-w1qn.vercel.app';
 
-export const UPLOADS_BASE_URL =
-  import.meta.env.VITE_UPLOADS_BASE_URL || 'http://localhost:5000';
+/**
+ * Normalize a backend URL by trimming whitespace, trailing slashes,
+ * and any trailing /api segment so we never produce double /api/api paths.
+ */
+function normalizeBackendOrigin(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') {
+    return DEPLOYED_BACKEND_URL;
+  }
+  const cleaned = rawUrl.trim().replace(/\/+$/, '').replace(/\/api$/i, '');
+  return cleaned || DEPLOYED_BACKEND_URL;
+}
+
+const configuredApiUrl =
+  import.meta.env.VITE_API_BASE_URL ||
+  import.meta.env.VITE_API_URL ||
+  DEPLOYED_BACKEND_URL;
+
+export const UPLOADS_BASE_URL = normalizeBackendOrigin(
+  import.meta.env.VITE_UPLOADS_BASE_URL || configuredApiUrl
+);
+
+export const API_BASE_URL = `${normalizeBackendOrigin(configuredApiUrl)}/api`;
 
 export function resolveImageUrl(imagePath) {
   if (!imagePath) return null;
