@@ -29,6 +29,11 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 
-# Editor directories
+# Editor & CLI directories
 .vscode/
 .idea/
+.vercel/
+**/.vercel/
+
+.vercel
+.env*
